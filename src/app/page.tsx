@@ -60,7 +60,15 @@ export default function HomePage() {
   const [isTailoring, setIsTailoring] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [copiedText, setCopiedText] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
 
   // Results & Live State
   const [result, setResult] = useState<TailorResult | null>(null);
@@ -223,10 +231,23 @@ export default function HomePage() {
       ...editedResume,
       skills: [...editedResume.skills, skill],
     });
+    showToast(`Added "${skill}" to Skills`);
+  };
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   const handleDownloadDocx = async () => {
     if (!editedResume) return;
+    setErrorMsg(null);
     setIsExportingDocx(true);
     try {
       const res = await fetch("/api/export-docx", {
@@ -234,19 +255,23 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editedResume),
       });
-      if (!res.ok) throw new Error("Failed to export DOCX.");
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        throw new Error(errData.error || "Failed to export DOCX.");
+      }
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
+      const safeName = (editedResume.name || "Resume").replace(
+        /[^a-zA-Z0-9]+/g,
+        "_"
+      );
       const roleSlug = (result?.targetRole || "Tailored")
         .replace(/[^a-zA-Z0-9]+/g, "_")
         .slice(0, 32);
-      a.download = `${editedResume.name.replace(/[^a-zA-Z0-9]+/g, "_")}_${roleSlug}.docx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const fileName = `${safeName}_${roleSlug}.docx`;
+      triggerBlobDownload(blob, fileName);
+      showToast(`Downloaded ${fileName}`);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "DOCX download failed."
@@ -254,6 +279,19 @@ export default function HomePage() {
     } finally {
       setIsExportingDocx(false);
     }
+  };
+
+  const handleDownloadTxt = () => {
+    if (!editedResume) return;
+    const text = resumeToPlainText(editedResume);
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const safeName = (editedResume.name || "Resume").replace(
+      /[^a-zA-Z0-9]+/g,
+      "_"
+    );
+    const fileName = `${safeName}_Tailored.txt`;
+    triggerBlobDownload(blob, fileName);
+    showToast(`Downloaded ${fileName}`);
   };
 
   const handleCopyPlainText = async () => {
@@ -442,6 +480,21 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+        {toastMsg && (
+          <div className="no-print mb-4 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              {toastMsg}
+            </span>
+            <button
+              type="button"
+              onClick={() => setToastMsg(null)}
+              className="text-emerald-700 underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {errorMsg && (
           <div className="no-print mb-5 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <span>{errorMsg}</span>
@@ -690,7 +743,20 @@ export default function HomePage() {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isExportingDocx}
+                    onClick={handleDownloadDocx}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    {isExportingDocx ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    Download .DOCX
+                  </button>
                   <button
                     type="button"
                     onClick={() => setStep(3)}
@@ -934,6 +1000,14 @@ export default function HomePage() {
                       Copy Text
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadTxt}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  .TXT
                 </button>
                 <button
                   type="button"

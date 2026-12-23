@@ -29,12 +29,22 @@ function sectionHeading(title: string): Paragraph {
 export async function POST(request: Request) {
   try {
     const resume = (await request.json()) as ParsedResume;
-    if (!resume || !resume.name) {
+    if (!resume || typeof resume !== "object") {
       return NextResponse.json(
         { error: "Invalid resume payload." },
         { status: 400 }
       );
     }
+
+    const candidateName = resume.name?.trim() || "Tailored_Resume";
+    const links = Array.isArray(resume.links) ? resume.links : [];
+    const skills = Array.isArray(resume.skills) ? resume.skills : [];
+    const experience = Array.isArray(resume.experience) ? resume.experience : [];
+    const projects = Array.isArray(resume.projects) ? resume.projects : [];
+    const education = Array.isArray(resume.education) ? resume.education : [];
+    const certifications = Array.isArray(resume.certifications)
+      ? resume.certifications
+      : [];
 
     const children: Paragraph[] = [];
 
@@ -45,7 +55,7 @@ export async function POST(request: Request) {
         spacing: { after: 40 },
         children: [
           new TextRun({
-            text: resume.name,
+            text: candidateName,
             bold: true,
             size: 32,
             color: "0F172A",
@@ -78,7 +88,7 @@ export async function POST(request: Request) {
       resume.email,
       resume.phone,
       resume.location,
-      ...resume.links,
+      ...links,
     ]
       .filter(Boolean)
       .join("  |  ");
@@ -118,14 +128,14 @@ export async function POST(request: Request) {
     }
 
     // Skills
-    if (resume.skills.length > 0) {
+    if (skills.length > 0) {
       children.push(sectionHeading("Technical Skills"));
       children.push(
         new Paragraph({
           spacing: { after: 100 },
           children: [
             new TextRun({
-              text: resume.skills.join("  •  "),
+              text: skills.join("  •  "),
               size: 20,
               color: "1E293B",
               font: "Calibri",
@@ -136,9 +146,9 @@ export async function POST(request: Request) {
     }
 
     // Experience
-    if (resume.experience.length > 0) {
+    if (experience.length > 0) {
       children.push(sectionHeading("Professional Experience"));
-      for (const exp of resume.experience) {
+      for (const exp of experience) {
         children.push(
           new Paragraph({
             spacing: { before: 100, after: 40 },
@@ -190,9 +200,9 @@ export async function POST(request: Request) {
     }
 
     // Projects
-    if (resume.projects.length > 0) {
+    if (projects.length > 0) {
       children.push(sectionHeading("Key Projects"));
-      for (const proj of resume.projects) {
+      for (const proj of projects) {
         children.push(
           new Paragraph({
             spacing: { before: 80, after: 40 },
@@ -235,9 +245,9 @@ export async function POST(request: Request) {
     }
 
     // Education
-    if (resume.education.length > 0) {
+    if (education.length > 0) {
       children.push(sectionHeading("Education"));
-      for (const edu of resume.education) {
+      for (const edu of education) {
         children.push(
           new Paragraph({
             spacing: { before: 60, after: 40 },
@@ -272,9 +282,9 @@ export async function POST(request: Request) {
     }
 
     // Certifications
-    if (resume.certifications.length > 0) {
+    if (certifications.length > 0) {
       children.push(sectionHeading("Certifications"));
-      for (const cert of resume.certifications) {
+      for (const cert of certifications) {
         children.push(
           new Paragraph({
             bullet: { level: 0 },
@@ -306,7 +316,7 @@ export async function POST(request: Request) {
     });
 
     const buffer = await Packer.toBuffer(doc);
-    const safeName = resume.name.replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const safeName = candidateName.replace(/[^a-zA-Z0-9_-]+/g, "_");
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
