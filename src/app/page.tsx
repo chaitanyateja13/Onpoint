@@ -1,0 +1,988 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  FileText,
+  History,
+  Layers,
+  Loader2,
+  Plus,
+  Printer,
+  RotateCcw,
+  Settings2,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import type {
+  ATSBreakdown,
+  ParsedResume,
+  TailorChange,
+  TailorEngineMode,
+  TailorResult,
+} from "@/types/resume";
+import {
+  SAMPLE_JOB_DESCRIPTION,
+  SAMPLE_RESUME_TEXT,
+} from "@/lib/sample-data";
+import { parseResumeText, resumeToPlainText } from "@/lib/resume-parser";
+import { evaluateATS } from "@/lib/ats-engine";
+import { applyChangesToResume } from "@/lib/tailor-engine";
+import { ScoreRing } from "@/components/ScoreRing";
+import { ResumePreview } from "@/components/ResumePreview";
+import { ResumeEditor } from "@/components/ResumeEditor";
+import { SettingsModal } from "@/components/SettingsModal";
+
+type Step = 1 | 2 | 3;
+
+const HISTORY_STORAGE_KEY = "onpoint_tailor_history_v1";
+const ENGINE_STORAGE_KEY = "onpoint_engine_settings_v1";
+
+export default function HomePage() {
+  const [step, setStep] = useState<Step>(1);
+
+  // Step 1 Inputs
+  const [resumeText, setResumeText] = useState("");
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [targetRole, setTargetRole] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+
+  // Processing & Errors
+  const [isParsingFile, setIsParsingFile] = useState(false);
+  const [isTailoring, setIsTailoring] = useState(false);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedText, setCopiedText] = useState(false);
+
+  // Results & Live State
+  const [result, setResult] = useState<TailorResult | null>(null);
+  const [changes, setChanges] = useState<TailorChange[]>([]);
+  const [editedResume, setEditedResume] = useState<ParsedResume | null>(null);
+
+  // Engine Settings
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [engine, setEngine] = useState<TailorEngineMode>("built-in");
+  const [apiKey, setApiKey] = useState("");
+
+  // Saved History
+  const [history, setHistory] = useState<TailorResult[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load saved history & engine settings on mount
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const savedHistory = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (savedHistory) {
+          setHistory(JSON.parse(savedHistory) as TailorResult[]);
+        }
+        const savedEngine = localStorage.getItem(ENGINE_STORAGE_KEY);
+        if (savedEngine) {
+          const parsed = JSON.parse(savedEngine) as {
+            engine?: TailorEngineMode;
+            apiKey?: string;
+          };
+          if (parsed.engine) setEngine(parsed.engine);
+          if (parsed.apiKey) setApiKey(parsed.apiKey);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        ENGINE_STORAGE_KEY,
+        JSON.stringify({ engine, apiKey })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [engine, apiKey]);
+
+  const persistHistory = (items: TailorResult[]) => {
+    setHistory(items);
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(items.slice(0, 15)));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  // Live ATS recalculation whenever editedResume or jobDescription changes
+  const liveATS: ATSBreakdown | null = useMemo(() => {
+    if (!editedResume || !result) return null;
+    return evaluateATS(editedResume, result.jobDescription, result.targetRole);
+  }, [editedResume, result]);
+
+  const handleFileUpload = async (file: File) => {
+    setErrorMsg(null);
+    setIsParsingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/parse-resume", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as {
+        text?: string;
+        fileName?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.text) {
+        throw new Error(data.error || "Failed to parse resume file.");
+      }
+      setResumeText(data.text);
+      setUploadedFileName(data.fileName || file.name);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not read uploaded file."
+      );
+    } finally {
+      setIsParsingFile(false);
+    }
+  };
+
+  const handleAnalyzeAndTailor = async () => {
+    setErrorMsg(null);
+    if (!resumeText.trim()) {
+      setErrorMsg("Please upload your resume or paste your resume text first.");
+      return;
+    }
+    if (jobDescription.trim().length < 30) {
+      setErrorMsg("Please paste the target job description (at least 30 characters).");
+      return;
+    }
+
+    setIsTailoring(true);
+    try {
+      const parsed = parseResumeText(resumeText);
+      const res = await fetch("/api/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parsedResume: parsed,
+          jobDescription,
+          targetRole: targetRole.trim() || undefined,
+          companyName: companyName.trim() || undefined,
+          engine,
+          apiKey: apiKey.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as TailorResult & { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to tailor resume.");
+      }
+
+      setResult(data);
+      setChanges(data.changes);
+      setEditedResume(data.tailoredResume);
+      persistHistory([data, ...history.filter((h) => h.id !== data.id)]);
+      setStep(2);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unexpected error during tailoring."
+      );
+    } finally {
+      setIsTailoring(false);
+    }
+  };
+
+  const toggleChange = (changeId: string) => {
+    if (!result) return;
+    const nextChanges = changes.map((c) =>
+      c.id === changeId ? { ...c, accepted: !c.accepted } : c
+    );
+    setChanges(nextChanges);
+    setEditedResume(applyChangesToResume(result.originalResume, nextChanges));
+  };
+
+  const addMissingSkillToResume = (skill: string) => {
+    if (!editedResume) return;
+    if (
+      editedResume.skills.some(
+        (s) => s.toLowerCase() === skill.toLowerCase()
+      )
+    ) {
+      return;
+    }
+    setEditedResume({
+      ...editedResume,
+      skills: [...editedResume.skills, skill],
+    });
+  };
+
+  const handleDownloadDocx = async () => {
+    if (!editedResume) return;
+    setIsExportingDocx(true);
+    try {
+      const res = await fetch("/api/export-docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editedResume),
+      });
+      if (!res.ok) throw new Error("Failed to export DOCX.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const roleSlug = (result?.targetRole || "Tailored")
+        .replace(/[^a-zA-Z0-9]+/g, "_")
+        .slice(0, 32);
+      a.download = `${editedResume.name.replace(/[^a-zA-Z0-9]+/g, "_")}_${roleSlug}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "DOCX download failed."
+      );
+    } finally {
+      setIsExportingDocx(false);
+    }
+  };
+
+  const handleCopyPlainText = async () => {
+    if (!editedResume) return;
+    await navigator.clipboard.writeText(resumeToPlainText(editedResume));
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2000);
+  };
+
+  const handleLoadFromHistory = (item: TailorResult) => {
+    setResult(item);
+    setChanges(item.changes);
+    setEditedResume(item.tailoredResume);
+    setResumeText(item.originalResume.rawText || resumeToPlainText(item.originalResume));
+    setTargetRole(item.targetRole);
+    setCompanyName(item.companyName);
+    setJobDescription(item.jobDescription);
+    setHistoryOpen(false);
+    setStep(2);
+  };
+
+  const handleTailorAnotherRole = () => {
+    setTargetRole("");
+    setCompanyName("");
+    setJobDescription("");
+    setResult(null);
+    setStep(1);
+  };
+
+  const beforeScore = result?.beforeATS.overallScore ?? 0;
+  const currentScore = liveATS?.overallScore ?? result?.afterATS.overallScore ?? 0;
+  const scoreDelta = currentScore - beforeScore;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {/* Top Navigation */}
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white font-bold text-sm tracking-tight">
+              OP
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold tracking-tight text-slate-950">
+                  ONpoint
+                </span>
+                <span className="hidden sm:inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                  ATS Workspace
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Stepper */}
+          <nav className="hidden md:flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                step === 1
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              1. Upload & JD
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && setStep(2)}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                step === 2
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : result
+                  ? "text-slate-600 hover:text-slate-900"
+                  : "cursor-not-allowed text-slate-400"
+              }`}
+            >
+              2. ATS Audit & Diff
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && setStep(3)}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                step === 3
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : result
+                  ? "text-slate-600 hover:text-slate-900"
+                  : "cursor-not-allowed text-slate-400"
+              }`}
+            >
+              3. Editor & Export
+            </button>
+          </nav>
+
+          {/* Right Controls */}
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <History className="h-3.5 w-3.5 text-slate-500" />
+                <span className="hidden sm:inline">Saved Roles</span>
+                {history.length > 0 && (
+                  <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-700">
+                    {history.length}
+                  </span>
+                )}
+              </button>
+
+              {historyOpen && (
+                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg z-40">
+                  <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Recent Tailored Resumes
+                    </span>
+                    {history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => persistHistory([])}
+                        className="text-[11px] text-slate-400 hover:text-rose-600"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                  {history.length === 0 ? (
+                    <p className="p-4 text-center text-xs text-slate-500">
+                      No tailored resumes saved yet.
+                    </p>
+                  ) : (
+                    <div className="mt-1 max-h-72 overflow-y-auto space-y-1">
+                      {history.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between rounded-lg p-2 hover:bg-slate-50"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleLoadFromHistory(item)}
+                            className="flex-1 text-left"
+                          >
+                            <p className="text-xs font-semibold text-slate-900 truncate">
+                              {item.targetRole}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {item.companyName} • ATS{" "}
+                              {item.afterATS.overallScore}/100
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              persistHistory(
+                                history.filter((h) => h.id !== item.id)
+                              )
+                            }
+                            className="p-1 text-slate-400 hover:text-rose-600"
+                            title="Delete"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Settings2 className="h-3.5 w-3.5 text-slate-500" />
+              <span className="hidden sm:inline capitalize">{engine}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+        {errorMsg && (
+          <div className="no-print mb-5 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              className="text-xs font-medium text-rose-700 underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* STEP 1: UPLOAD & JD */}
+        {step === 1 && (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h1 className="text-xl font-semibold tracking-tight text-slate-950">
+                  Tailor your resume to any job description
+                </h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  Upload your base resume once, paste the target role&apos;s JD,
+                  and get an ATS-scored, keyword-aligned resume in seconds.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setResumeText(SAMPLE_RESUME_TEXT);
+                  setUploadedFileName("sample_resume.txt");
+                  setTargetRole("Senior Full Stack Engineer");
+                  setCompanyName("NexusCloud Systems");
+                  setJobDescription(SAMPLE_JOB_DESCRIPTION);
+                  setErrorMsg(null);
+                }}
+                className="inline-flex items-center gap-1.5 self-start rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                Load Sample Resume & JD
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* Left: Base Resume */}
+              <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-slate-500" />
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      1. Your Base Resume
+                    </h2>
+                  </div>
+                  {uploadedFileName && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                      <Check className="h-3 w-3" />
+                      {uploadedFileName}
+                    </span>
+                  )}
+                </div>
+
+                {/* Dropzone */}
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) handleFileUpload(f);
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center transition hover:border-blue-500 hover:bg-blue-50/30"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFileUpload(f);
+                    }}
+                  />
+                  {isParsingFile ? (
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                      Extracting resume text...
+                    </div>
+                  ) : (
+                    <>
+                      <Upload className="h-5 w-5 text-slate-400" />
+                      <p className="mt-1.5 text-xs font-medium text-slate-700">
+                        Click to upload or drag & drop{" "}
+                        <span className="text-blue-600">PDF, DOCX, or TXT</span>
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Or paste your resume text directly below
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <textarea
+                  rows={14}
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder="Paste your resume content here (Name, Summary, Skills, Experience, Education)..."
+                  className="mt-3 w-full flex-1 rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </section>
+
+              {/* Right: Target Job Description */}
+              <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-slate-500" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    2. Target Role & Job Description
+                  </h2>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Target Job Title
+                    </label>
+                    <input
+                      type="text"
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      placeholder="e.g. Senior Full Stack Engineer"
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Company Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="e.g. Stripe, Atlassian"
+                      className="mt-1 w-full rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <label className="mt-3 block text-xs font-medium text-slate-700">
+                  Job Description
+                </label>
+                <textarea
+                  rows={15}
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste the full job description (responsibilities, required skills, preferred qualifications)..."
+                  className="mt-1 w-full flex-1 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+              </section>
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isTailoring}
+                onClick={handleAnalyzeAndTailor}
+                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
+              >
+                {isTailoring ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Analyzing JD & Tailoring Resume...
+                  </>
+                ) : (
+                  <>
+                    Analyze & Tailor Resume
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: ATS AUDIT & DIFF */}
+        {step === 2 && result && liveATS && (
+          <div className="space-y-6">
+            {/* Top Score Banner */}
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap items-center gap-8">
+                  <ScoreRing
+                    score={beforeScore}
+                    label="Original ATS"
+                    size={76}
+                  />
+                  <ArrowRight className="hidden sm:block h-5 w-5 text-slate-300" />
+                  <ScoreRing
+                    score={currentScore}
+                    label="Tailored ATS"
+                    size={84}
+                    delta={scoreDelta}
+                  />
+                </div>
+
+                {/* Sub-metrics */}
+                <div className="grid flex-1 max-w-xl grid-cols-2 gap-4 sm:grid-cols-4">
+                  {[
+                    {
+                      label: "Keywords",
+                      value: liveATS.keywordMatchScore,
+                    },
+                    {
+                      label: "Role Fit",
+                      value: liveATS.roleAlignmentScore,
+                    },
+                    {
+                      label: "Impact Verbs",
+                      value: liveATS.impactVerbsScore,
+                    },
+                    {
+                      label: "Structure",
+                      value: liveATS.sectionStructureScore,
+                    },
+                  ].map((m) => (
+                    <div key={m.label} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-600">
+                          {m.label}
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {m.value}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            m.value >= 75
+                              ? "bg-emerald-600"
+                              : m.value >= 55
+                              ? "bg-amber-500"
+                              : "bg-rose-500"
+                          }`}
+                          style={{ width: `${m.value}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Open Editor & Export
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Left: Change Diff Review */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Recommended Resume Edits ({changes.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Review every keyword and phrasing update. Toggle any edit
+                      to revert or accept.
+                    </p>
+                  </div>
+                </div>
+
+                {changes.length === 0 ? (
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+                    Your resume is already tightly aligned with this job
+                    description. Proceed to the Editor to fine-tune or export.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {changes.map((chg) => (
+                      <div
+                        key={chg.id}
+                        className={`rounded-xl border bg-white p-4 transition ${
+                          chg.accepted
+                            ? "border-slate-200"
+                            : "border-slate-200 opacity-65"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {chg.sectionLabel}
+                            </span>
+                            {chg.addedKeywords.map((kw) => (
+                              <span
+                                key={kw}
+                                className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
+                              >
+                                +{kw}
+                              </span>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleChange(chg.id)}
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                              chg.accepted
+                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          >
+                            {chg.accepted ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" />
+                                Applied
+                              </>
+                            ) : (
+                              <>
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Reverted
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="mt-3 space-y-2 text-xs leading-relaxed">
+                          <div className="rounded-md bg-slate-50 p-2.5 text-slate-500 line-through decoration-slate-300">
+                            {chg.before}
+                          </div>
+                          <div className="rounded-md border border-emerald-200 bg-emerald-50/40 p-2.5 text-slate-900">
+                            {chg.after}
+                          </div>
+                        </div>
+
+                        <p className="mt-2 text-[11px] text-slate-500">
+                          {chg.reason}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Keyword Matrix & ATS Checks */}
+              <div className="lg:col-span-5 space-y-4">
+                {/* Matched Keywords */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Matched JD Keywords ({liveATS.matchedKeywords.length})
+                  </h3>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {liveATS.matchedKeywords.map((kw) => (
+                      <span
+                        key={kw.keyword}
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        {kw.keyword}
+                        <span className="text-[10px] text-emerald-600/80">
+                          ×{kw.countInResume}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Missing Keywords */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Missing / Unmatched Keywords (
+                    {liveATS.missingKeywords.length})
+                  </h3>
+                  {liveATS.missingKeywords.length === 0 ? (
+                    <p className="mt-2 text-xs text-emerald-700">
+                      All extracted JD keywords are covered!
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {liveATS.missingKeywords.slice(0, 12).map((kw) => (
+                        <div
+                          key={kw.keyword}
+                          className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-slate-800">
+                                {kw.keyword}
+                              </span>
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase ${
+                                  kw.priority === "high"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-200 text-slate-600"
+                                }`}
+                              >
+                                {kw.priority}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              Suggested: {kw.suggestedPlacement}
+                            </p>
+                          </div>
+                          {kw.category !== "action" && (
+                            <button
+                              type="button"
+                              onClick={() => addMissingSkillToResume(kw.keyword)}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                            >
+                              <Plus className="h-3 w-3" />
+                              Add Skill
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* ATS Checklist */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    ATS Parse & Quality Checks
+                  </h3>
+                  <div className="mt-3 space-y-2.5">
+                    {liveATS.checks.map((chk) => (
+                      <div key={chk.id} className="flex items-start gap-2.5">
+                        {chk.passed ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : (
+                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                        )}
+                        <div>
+                          <p className="text-xs font-medium text-slate-900">
+                            {chk.label}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {chk.detail}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: LIVE EDITOR & EXPORT */}
+        {step === 3 && editedResume && liveATS && (
+          <div className="space-y-5">
+            {/* Export Toolbar */}
+            <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Live ATS Score: {liveATS.overallScore}/100
+                </div>
+                <span className="hidden sm:inline text-xs text-slate-500">
+                  Target: {result?.targetRole}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTailorAnotherRole}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Tailor Another Role
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyPlainText}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {copiedText ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Text
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print / Save PDF
+                </button>
+                <button
+                  type="button"
+                  disabled={isExportingDocx}
+                  onClick={handleDownloadDocx}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {isExportingDocx ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  Download .DOCX
+                </button>
+              </div>
+            </div>
+
+            {/* Split Editor & Preview */}
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+              <div className="no-print xl:col-span-5">
+                <ResumeEditor
+                  resume={editedResume}
+                  onChange={setEditedResume}
+                />
+              </div>
+              <div className="xl:col-span-7">
+                <ResumePreview resume={editedResume} />
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        engine={engine}
+        onEngineChange={setEngine}
+        apiKey={apiKey}
+        onApiKeyChange={setApiKey}
+      />
+    </div>
+  );
+}
