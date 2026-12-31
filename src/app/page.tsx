@@ -378,7 +378,7 @@ export default function HomePage() {
     >
       <div className="flex flex-col text-[#432f2e]">
         {/* Top Navigation (#432f2e Espresso + #c4dae8 Sky Blue + #feefb8 Cream) */}
-        <header className="no-print sticky top-0 z-30 border-b border-[#feefb8]/20 bg-[#432f2e]/95 text-[#feefb8] backdrop-blur-md">
+        <header className="no-print sticky top-0 z-30 border-b border-[#feefb8]/20 bg-[#432f2e] text-[#feefb8]">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
             <div className="flex items-center gap-4">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#feefb8] text-[#432f2e] font-bold text-sm tracking-tight shadow-md">

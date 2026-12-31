@@ -149,7 +149,7 @@ export function NightToDayShell({
           }}
         />
 
-        {/* 3D Moon PNG (Night) */}
+        {/* 3D Moon PNG (Night) - true transparent PNG, no circle mask */}
         <div
           ref={moonRef}
           className="pointer-events-none absolute right-[10%] top-[10%] h-40 w-40 sm:h-52 sm:w-52"
@@ -157,17 +157,11 @@ export function NightToDayShell({
           <img
             src="/images/moon-3d.png"
             alt=""
-            className="h-full w-full rounded-full object-contain mix-blend-screen"
-            style={{
-              maskImage:
-                "radial-gradient(circle, black 54%, transparent 74%)",
-              WebkitMaskImage:
-                "radial-gradient(circle, black 54%, transparent 74%)",
-            }}
+            className="h-full w-full object-contain"
           />
         </div>
 
-        {/* 3D Sun PNG (Day) */}
+        {/* 3D Sun PNG (Day) - true transparent PNG, no circle mask */}
         <div
           ref={sunRef}
           className="pointer-events-none absolute right-[10%] top-[10%] h-44 w-44 opacity-0 sm:h-56 sm:w-56"
@@ -175,13 +169,7 @@ export function NightToDayShell({
           <img
             src="/images/sun-3d.png"
             alt=""
-            className="h-full w-full rounded-full object-contain mix-blend-screen"
-            style={{
-              maskImage:
-                "radial-gradient(circle, black 54%, transparent 74%)",
-              WebkitMaskImage:
-                "radial-gradient(circle, black 54%, transparent 74%)",
-            }}
+            className="h-full w-full object-contain"
           />
         </div>
       </div>
@@ -195,7 +183,7 @@ export function NightToDayShell({
           className="relative z-10 mx-auto flex w-full max-w-7xl flex-col items-start gap-6 lg:gap-8"
         >
           {/* Label (26px scale) */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#feefb8]/35 bg-[#432f2e]/80 px-4 py-2 backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#feefb8]/40 bg-[#432f2e] px-4 py-2">
             <Sparkles className="h-5 w-5 text-[#feefb8]" />
             <span className="type-label text-[#feefb8]">
               ATS Resume Intelligence
@@ -203,12 +191,12 @@ export function NightToDayShell({
           </div>
 
           {/* Headline (124px scale) */}
-          <h1 className="type-headline max-w-4xl text-[#feefb8] drop-shadow-[0_8px_32px_rgba(67,47,46,0.55)]">
+          <h1 className="type-headline max-w-4xl text-[#feefb8]">
             ONpoint.
           </h1>
 
           {/* Body (30px scale) */}
-          <p className="type-body max-w-2xl text-[#feefb8]/95 drop-shadow-[0_2px_12px_rgba(67,47,46,0.45)]">
+          <p className="type-body max-w-2xl text-[#feefb8]">
             Tailor your resume to any job description in minutes, track real ATS
             keyword gains, and export a recruiter-ready file.
           </p>

@@ -232,7 +232,7 @@ Preferred Qualifications:
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#432f2e]/65 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#432f2e]/75 p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-[#432f2e]/20 bg-[#feefb8] p-6 text-[#432f2e] shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-[#432f2e]/15 pb-4">
           <div className="flex items-center gap-2">

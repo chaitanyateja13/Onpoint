@@ -44,7 +44,7 @@ export function ThreeGlassHero() {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -89,15 +89,15 @@ export function ThreeGlassHero() {
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(0xc4dae8),
       transparent: true,
-      opacity: 0.88,
-      roughness: 0.12,
-      metalness: 0.06,
-      transmission: 0.74,
-      ior: 1.48,
-      thickness: 0.8,
+      opacity: 0.92,
+      roughness: 0.04,
+      metalness: 0.08,
+      transmission: 0.32,
+      ior: 1.5,
+      thickness: 0.4,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      iridescence: 0.4,
+      clearcoatRoughness: 0.02,
+      iridescence: 0.35,
       iridescenceIOR: 1.3,
     });
 
@@ -285,7 +285,7 @@ export function ThreeGlassHero() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-end pr-12 opacity-60"
       >
-        <div className="h-[420px] w-[320px] rounded-3xl border border-white/20 bg-[#2B3E78]/40 backdrop-blur-2xl shadow-2xl" />
+        <div className="h-[420px] w-[320px] rounded-3xl border border-[#feefb8]/40 bg-[#c4dae8]/80 shadow-2xl" />
       </div>
     );
   }
