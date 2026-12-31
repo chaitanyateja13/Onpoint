@@ -1,5 +1,20 @@
 import type { Metadata } from "next";
+import { Plus_Jakarta_Sans, Syne } from "next/font/google";
 import "./globals.css";
+
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "ONpoint — ATS Resume Tailor & Score Optimizer",
@@ -13,8 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+    <html
+      lang="en"
+      className={`h-full antialiased ${syne.variable} ${plusJakarta.variable}`}
+    >
+      <body className="min-h-full flex flex-col bg-[#1A0E33] text-white selection:bg-[#FF6B2C] selection:text-white">
         {children}
       </body>
     </html>

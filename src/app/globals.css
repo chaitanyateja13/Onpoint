@@ -1,21 +1,126 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* 3 Brand Colours (60-30-10 Rule) */
+  --color-dusk-sky: #2b3e78;     /* 60% Dominant */
+  --color-deep-violet: #1a0e33;  /* 30% Secondary */
+  --color-cta-orange: #ff6b2c;   /* 10% Accent / CTA */
+
+  /* 8-Point Spacing Scale */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+
+  /* 3-Size Typography Scale */
+  --text-headline: 124px;
+  --text-body: 30px;
+  --text-label: 26px;
+
+  --background: var(--color-deep-violet);
+  --foreground: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-dusk-sky: var(--color-dusk-sky);
+  --color-deep-violet: var(--color-deep-violet);
+  --color-cta-orange: var(--color-cta-orange);
+  --font-display: var(--font-display), "Syne", sans-serif;
+  --font-sans: var(--font-body), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Typography Scale Helpers */
+.type-headline {
+  font-family: var(--font-display);
+  font-size: clamp(52px, 8.6vw, var(--text-headline));
+  line-height: 0.94;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.type-body {
+  font-family: var(--font-sans);
+  font-size: clamp(20px, 2.2vw, var(--text-body));
+  line-height: 1.35;
+  font-weight: 400;
+}
+
+.type-label {
+  font-family: var(--font-sans);
+  font-size: clamp(16px, 1.8vw, var(--text-label));
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Micro-Interaction Button System (Hover, Press, Success) */
+.btn-micro {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+  will-change: transform;
+}
+
+.btn-micro:not(:disabled):hover {
+  transform: translateY(-2px) scale(1.02);
+}
+
+.btn-micro:not(:disabled):active {
+  transform: translateY(1px) scale(0.96);
+}
+
+.btn-micro-cta {
+  background-color: var(--color-cta-orange);
+  color: #ffffff;
+  box-shadow: 0 12px 32px -8px rgba(255, 107, 44, 0.55);
+}
+
+.btn-micro-cta:not(:disabled):hover {
+  background-color: #ff7e47;
+  box-shadow: 0 16px 40px -8px rgba(255, 107, 44, 0.72);
+}
+
+.btn-micro-success {
+  background-color: #16a34a !important;
+  border-color: #16a34a !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 32px -8px rgba(22, 163, 74, 0.55) !important;
+  animation: btn-success-pop 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes btn-success-pop {
+  0% {
+    transform: scale(0.94);
+  }
+  55% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @media print {
@@ -26,6 +131,7 @@ body {
 
   body {
     background: #ffffff !important;
+    color: #0f172a !important;
   }
 
   .no-print {
