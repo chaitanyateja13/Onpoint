@@ -28,10 +28,6 @@ import type {
   TailorEngineMode,
   TailorResult,
 } from "@/types/resume";
-import {
-  SAMPLE_JOB_DESCRIPTION,
-  SAMPLE_RESUME_TEXT,
-} from "@/lib/sample-data";
 import { parseResumeText, resumeToPlainText } from "@/lib/resume-parser";
 import { evaluateATS } from "@/lib/ats-engine";
 import { applyChangesToResume } from "@/lib/tailor-engine";
@@ -41,6 +37,10 @@ import { ResumeEditor } from "@/components/ResumeEditor";
 import { SettingsModal } from "@/components/SettingsModal";
 import { NightToDayShell } from "@/components/NightToDayShell";
 import { MicroButton } from "@/components/MicroButton";
+import {
+  SampleBuilderModal,
+  type GeneratedSamplePayload,
+} from "@/components/SampleBuilderModal";
 
 type Step = 1 | 2 | 3;
 
@@ -66,6 +66,7 @@ export default function HomePage() {
   const [copiedText, setCopiedText] = useState(false);
   const [sampleLoaded, setSampleLoaded] = useState(false);
   const [docxDownloaded, setDocxDownloaded] = useState(false);
+  const [sampleBuilderOpen, setSampleBuilderOpen] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -324,15 +325,38 @@ export default function HomePage() {
     }
   };
 
-  const handleLoadSample = () => {
-    setResumeText(SAMPLE_RESUME_TEXT);
-    setUploadedFileName("sample_resume.txt");
-    setTargetRole("Senior Full Stack Engineer");
-    setCompanyName("NexusCloud Systems");
-    setJobDescription(SAMPLE_JOB_DESCRIPTION);
+  const handleGeneratedSample = (payload: GeneratedSamplePayload) => {
+    setResumeText(payload.resumeText);
+    setUploadedFileName(payload.fileName);
+    setTargetRole(payload.targetRole);
+    setCompanyName(payload.companyName);
+    setJobDescription(payload.jobDescription);
     setErrorMsg(null);
     setSampleLoaded(true);
-    setTimeout(() => setSampleLoaded(false), 1800);
+    setStep(1);
+    scrollToWorkspace();
+    showToast(`Generated custom sample resume for ${payload.targetRole}.`);
+    setTimeout(() => setSampleLoaded(false), 2000);
+  };
+
+  const handleStepNavigate = (targetStep: Step) => {
+    if (targetStep === 1) {
+      setStep(1);
+      scrollToWorkspace();
+      return;
+    }
+    if (result) {
+      setStep(targetStep);
+      scrollToWorkspace();
+      return;
+    }
+    if (resumeText.trim() && jobDescription.trim()) {
+      void handleAnalyzeAndTailor();
+      return;
+    }
+    showToast("Generate a sample or paste your resume & JD first to open Audit & Editor.");
+    setStep(1);
+    setSampleBuilderOpen(true);
   };
 
   const handleTailorAnotherRole = () => {
@@ -350,70 +374,64 @@ export default function HomePage() {
   return (
     <NightToDayShell
       onStartWorkspace={scrollToWorkspace}
-      onLoadSampleAndJump={() => {
-        handleLoadSample();
-        setStep(1);
-        scrollToWorkspace();
-      }}
+      onOpenSampleBuilder={() => setSampleBuilderOpen(true)}
     >
-      <div className="flex flex-col text-slate-900">
-        {/* Top Navigation (Deep Violet 30% + Dusk Sky 60% frosted bar) */}
-        <header className="no-print sticky top-0 z-30 border-b border-white/15 bg-[#1A0E33]/85 text-white backdrop-blur-md">
+      <div className="flex flex-col text-[#432f2e]">
+        {/* Top Navigation (#432f2e Espresso + #c4dae8 Sky Blue + #feefb8 Cream) */}
+        <header className="no-print sticky top-0 z-30 border-b border-[#feefb8]/20 bg-[#432f2e]/95 text-[#feefb8] backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
             <div className="flex items-center gap-4">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FF6B2C] text-white font-bold text-sm tracking-tight shadow-md">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#feefb8] text-[#432f2e] font-bold text-sm tracking-tight shadow-md">
                 OP
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold tracking-tight text-white">
+                <span className="text-sm font-bold tracking-tight text-[#feefb8]">
                   ONpoint
                 </span>
-                <span className="hidden sm:inline-block rounded bg-[#2B3E78] px-2 py-0.5 text-[11px] font-medium text-white/90">
+                <span className="hidden sm:inline-block rounded bg-[#c4dae8] px-2 py-0.5 text-[11px] font-semibold text-[#432f2e]">
                   ATS Workspace
                 </span>
               </div>
             </div>
 
-            {/* Stepper */}
-            <nav className="hidden md:flex items-center gap-2 rounded-xl border border-white/15 bg-[#2B3E78]/45 p-1.5">
+            {/* Stepper - all buttons respond immediately */}
+            <nav className="hidden md:flex items-center gap-2 rounded-xl border border-[#feefb8]/20 bg-[#feefb8]/10 p-1.5">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className={`btn-micro rounded-lg px-3 py-1.5 text-xs font-medium ${
+                onClick={() => handleStepNavigate(1)}
+                className={`btn-micro cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
                   step === 1
-                    ? "bg-[#FF6B2C] text-white shadow-sm"
-                    : "text-white/75 hover:text-white"
+                    ? "bg-[#feefb8] text-[#432f2e] shadow-sm"
+                    : "text-[#feefb8]/85 hover:bg-[#feefb8]/15 hover:text-[#feefb8]"
                 }`}
               >
-                1. Upload & JD
+                1. Upload &amp; JD
               </button>
               <button
                 type="button"
-                disabled={!result}
-                onClick={() => result && setStep(2)}
-                className={`btn-micro rounded-lg px-3 py-1.5 text-xs font-medium ${
+                onClick={() => handleStepNavigate(2)}
+                className={`btn-micro cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
                   step === 2
-                    ? "bg-[#FF6B2C] text-white shadow-sm"
+                    ? "bg-[#feefb8] text-[#432f2e] shadow-sm"
                     : result
-                    ? "text-white/75 hover:text-white"
-                    : "cursor-not-allowed text-white/35"
+                    ? "text-[#feefb8]/85 hover:bg-[#feefb8]/15 hover:text-[#feefb8]"
+                    : "text-[#c4dae8]/85 hover:bg-[#feefb8]/15 hover:text-[#feefb8]"
                 }`}
               >
-                2. ATS Audit & Diff
+                2. ATS Audit &amp; Diff
               </button>
               <button
                 type="button"
-                disabled={!result}
-                onClick={() => result && setStep(3)}
-                className={`btn-micro rounded-lg px-3 py-1.5 text-xs font-medium ${
+                onClick={() => handleStepNavigate(3)}
+                className={`btn-micro cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
                   step === 3
-                    ? "bg-[#FF6B2C] text-white shadow-sm"
+                    ? "bg-[#feefb8] text-[#432f2e] shadow-sm"
                     : result
-                    ? "text-white/75 hover:text-white"
-                    : "cursor-not-allowed text-white/35"
+                    ? "text-[#feefb8]/85 hover:bg-[#feefb8]/15 hover:text-[#feefb8]"
+                    : "text-[#c4dae8]/85 hover:bg-[#feefb8]/15 hover:text-[#feefb8]"
                 }`}
               >
-                3. Editor & Export
+                3. Editor &amp; Export
               </button>
             </nav>
 
@@ -423,12 +441,12 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="btn-micro rounded-lg border border-white/20 bg-[#2B3E78]/60 px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2B3E78]"
+                  className="btn-micro cursor-pointer rounded-lg border border-[#feefb8]/25 bg-[#c4dae8]/20 px-3 py-1.5 text-xs font-semibold text-[#feefb8] hover:bg-[#c4dae8]/30"
                 >
-                  <History className="h-3.5 w-3.5 text-white/80" />
+                  <History className="h-3.5 w-3.5 text-[#feefb8]" />
                   <span className="hidden sm:inline">Saved Roles</span>
                   {history.length > 0 && (
-                    <span className="rounded-full bg-[#FF6B2C] px-1.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-[#feefb8] px-1.5 text-[10px] font-bold text-[#432f2e]">
                       {history.length}
                     </span>
                   )}
@@ -497,9 +515,9 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="btn-micro rounded-lg border border-white/20 bg-[#2B3E78]/60 px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2B3E78]"
+              className="btn-micro cursor-pointer rounded-lg border border-[#feefb8]/25 bg-[#c4dae8]/20 px-3 py-1.5 text-xs font-semibold text-[#feefb8] hover:bg-[#c4dae8]/30"
             >
-              <Settings2 className="h-3.5 w-3.5 text-white/80" />
+              <Settings2 className="h-3.5 w-3.5 text-[#feefb8]" />
               <span className="hidden sm:inline capitalize">{engine}</span>
             </button>
           </div>
@@ -552,12 +570,12 @@ export default function HomePage() {
               <MicroButton
                 variant="secondary"
                 success={sampleLoaded}
-                successLabel="Sample Loaded"
-                onClick={handleLoadSample}
+                successLabel="Sample Generated"
+                onClick={() => setSampleBuilderOpen(true)}
                 className="self-start px-4 py-2 text-xs"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#FF6B2C]" />
-                <span>Load Sample Resume &amp; JD</span>
+                <Sparkles className="h-3.5 w-3.5 text-[#432f2e]" />
+                <span>Build Sample Resume &amp; JD</span>
               </MicroButton>
             </div>
 
@@ -1084,6 +1102,12 @@ export default function HomePage() {
         onEngineChange={setEngine}
         apiKey={apiKey}
         onApiKeyChange={setApiKey}
+      />
+
+      <SampleBuilderModal
+        open={sampleBuilderOpen}
+        onClose={() => setSampleBuilderOpen(false)}
+        onGenerate={handleGeneratedSample}
       />
       </div>
     </NightToDayShell>

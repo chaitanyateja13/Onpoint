@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowDown, Sparkles } from "lucide-react";
@@ -9,21 +9,21 @@ import { MicroButton } from "@/components/MicroButton";
 
 interface NightToDayShellProps {
   onStartWorkspace: () => void;
-  onLoadSampleAndJump: () => void;
+  onOpenSampleBuilder: () => void;
   children: React.ReactNode;
 }
 
 export function NightToDayShell({
   onStartWorkspace,
-  onLoadSampleAndJump,
+  onOpenSampleBuilder,
   children,
 }: NightToDayShellProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const skyLayerRef = useRef<HTMLDivElement>(null);
   const starsRef = useRef<HTMLDivElement>(null);
-  const orbRef = useRef<HTMLDivElement>(null);
+  const moonRef = useRef<HTMLDivElement>(null);
+  const sunRef = useRef<HTMLDivElement>(null);
   const heroTextRef = useRef<HTMLDivElement>(null);
-  const [sampleSuccess, setSampleSuccess] = useState(false);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -38,25 +38,25 @@ export function NightToDayShell({
         },
       });
 
-      // Cinematic Night (Deep Violet) -> Dusk Sky -> Crisp Day transition
+      // Cinematic Night (#432f2e) -> Dusk (#c4dae8) -> Warm Daylight (#c4dae8 + #feefb8)
       tl.to(
         skyLayerRef.current,
         {
           background:
-            "linear-gradient(180deg, #2B3E78 0%, #5B78B8 52%, #DCE8FA 100%)",
+            "linear-gradient(180deg, #432f2e 0%, #7d96a8 46%, #c4dae8 100%)",
           ease: "none",
-          duration: 0.5,
+          duration: 0.45,
         },
         0
       ).to(
         skyLayerRef.current,
         {
           background:
-            "linear-gradient(180deg, #6A8DD6 0%, #B8CFF5 48%, #EEF4FF 100%)",
+            "linear-gradient(180deg, #c4dae8 0%, #dceaf3 56%, #feefb8 100%)",
           ease: "none",
-          duration: 0.5,
+          duration: 0.55,
         },
-        0.5
+        0.45
       );
 
       // Stars fade out as night gives way to day
@@ -66,31 +66,49 @@ export function NightToDayShell({
           opacity: 0,
           y: -48,
           ease: "none",
-          duration: 0.6,
+          duration: 0.55,
         },
         0
       );
 
-      // Celestial orb arcs from moonlit violet-orange to warm daylight sun
+      // 3D Moon PNG sets smoothly as night ends
       tl.fromTo(
-        orbRef.current,
+        moonRef.current,
         {
-          x: -40,
-          y: 80,
-          scale: 0.85,
-          backgroundColor: "#2B3E78",
-          boxShadow: "0 0 80px 24px rgba(43, 62, 120, 0.55)",
+          x: 0,
+          y: 0,
+          scale: 1,
+          opacity: 0.95,
         },
         {
-          x: 160,
-          y: -120,
-          scale: 1.25,
-          backgroundColor: "#FF6B2C",
-          boxShadow: "0 0 120px 40px rgba(255, 107, 44, 0.45)",
+          x: -96,
+          y: 120,
+          scale: 0.72,
+          opacity: 0,
           ease: "none",
-          duration: 1,
+          duration: 0.65,
         },
         0
+      );
+
+      // 3D Sun PNG rises smoothly into the sky
+      tl.fromTo(
+        sunRef.current,
+        {
+          x: 80,
+          y: 140,
+          scale: 0.72,
+          opacity: 0,
+        },
+        {
+          x: -24,
+          y: -32,
+          scale: 1.08,
+          opacity: 0.95,
+          ease: "none",
+          duration: 0.75,
+        },
+        0.25
       );
 
       // Subtle hero parallax lift
@@ -98,7 +116,7 @@ export function NightToDayShell({
         heroTextRef.current,
         {
           y: -48,
-          opacity: 0.72,
+          opacity: 0.78,
           ease: "none",
           duration: 0.7,
         },
@@ -109,12 +127,6 @@ export function NightToDayShell({
     return () => ctx.revert();
   }, []);
 
-  const handleSampleClick = () => {
-    onLoadSampleAndJump();
-    setSampleSuccess(true);
-    setTimeout(() => setSampleSuccess(false), 1800);
-  };
-
   return (
     <div ref={rootRef} className="relative min-h-screen w-full">
       {/* Scroll-driven Night-to-Day Sky Backdrop */}
@@ -124,7 +136,7 @@ export function NightToDayShell({
         className="no-print fixed inset-0 -z-10 transition-none"
         style={{
           background:
-            "linear-gradient(180deg, #1A0E33 0%, #2B3E78 68%, #2B3E78 100%)",
+            "linear-gradient(180deg, #432f2e 0%, #5b4b4d 42%, #c4dae8 100%)",
         }}
       >
         {/* Starfield for Night phase */}
@@ -133,18 +145,48 @@ export function NightToDayShell({
           className="absolute inset-0 opacity-85"
           style={{
             backgroundImage:
-              "radial-gradient(1.5px 1.5px at 14% 22%, rgba(255,255,255,0.85) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 38% 12%, rgba(255,255,255,0.7) 50%, transparent 100%), radial-gradient(2px 2px at 66% 18%, rgba(255,107,44,0.85) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 82% 34%, rgba(255,255,255,0.8) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 24% 46%, rgba(255,255,255,0.6) 50%, transparent 100%), radial-gradient(2px 2px at 52% 38%, rgba(255,255,255,0.75) 50%, transparent 100%)",
+              "radial-gradient(1.5px 1.5px at 14% 22%, rgba(254,239,184,0.9) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 38% 12%, rgba(196,218,232,0.8) 50%, transparent 100%), radial-gradient(2px 2px at 66% 18%, rgba(254,239,184,0.9) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 82% 34%, rgba(255,255,255,0.85) 50%, transparent 100%), radial-gradient(1.5px 1.5px at 24% 46%, rgba(196,218,232,0.7) 50%, transparent 100%), radial-gradient(2px 2px at 52% 38%, rgba(254,239,184,0.8) 50%, transparent 100%)",
           }}
         />
 
-        {/* Celestial Orb (Night Moon -> Day Sun) */}
+        {/* 3D Moon PNG (Night) */}
         <div
-          ref={orbRef}
-          className="absolute right-[14%] top-[18%] h-32 w-32 rounded-full opacity-75 blur-[1px]"
-        />
+          ref={moonRef}
+          className="pointer-events-none absolute right-[10%] top-[10%] h-40 w-40 sm:h-52 sm:w-52"
+        >
+          <img
+            src="/images/moon-3d.png"
+            alt=""
+            className="h-full w-full rounded-full object-contain mix-blend-screen"
+            style={{
+              maskImage:
+                "radial-gradient(circle, black 54%, transparent 74%)",
+              WebkitMaskImage:
+                "radial-gradient(circle, black 54%, transparent 74%)",
+            }}
+          />
+        </div>
+
+        {/* 3D Sun PNG (Day) */}
+        <div
+          ref={sunRef}
+          className="pointer-events-none absolute right-[10%] top-[10%] h-44 w-44 opacity-0 sm:h-56 sm:w-56"
+        >
+          <img
+            src="/images/sun-3d.png"
+            alt=""
+            className="h-full w-full rounded-full object-contain mix-blend-screen"
+            style={{
+              maskImage:
+                "radial-gradient(circle, black 54%, transparent 74%)",
+              WebkitMaskImage:
+                "radial-gradient(circle, black 54%, transparent 74%)",
+            }}
+          />
+        </div>
       </div>
 
-      {/* Hero Section: 8px grid (p-6 sm:p-8 lg:p-12), 60-30-10 rule, 3D Glass Card */}
+      {/* Hero Section: 8px grid, #c4dae8 / #feefb8 / #432f2e 60-30-10 rule, 3D Glass Card */}
       <section className="no-print relative flex min-h-[88vh] w-full items-center overflow-hidden px-4 py-8 sm:px-8 lg:px-12 lg:py-12">
         <ThreeGlassHero />
 
@@ -153,25 +195,25 @@ export function NightToDayShell({
           className="relative z-10 mx-auto flex w-full max-w-7xl flex-col items-start gap-6 lg:gap-8"
         >
           {/* Label (26px scale) */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#1A0E33]/70 px-4 py-2 backdrop-blur-md">
-            <Sparkles className="h-5 w-5 text-[#FF6B2C]" />
-            <span className="type-label text-white/95">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#feefb8]/35 bg-[#432f2e]/80 px-4 py-2 backdrop-blur-md">
+            <Sparkles className="h-5 w-5 text-[#feefb8]" />
+            <span className="type-label text-[#feefb8]">
               ATS Resume Intelligence
             </span>
           </div>
 
           {/* Headline (124px scale) */}
-          <h1 className="type-headline max-w-4xl text-white drop-shadow-[0_8px_32px_rgba(26,14,51,0.5)]">
+          <h1 className="type-headline max-w-4xl text-[#feefb8] drop-shadow-[0_8px_32px_rgba(67,47,46,0.55)]">
             ONpoint.
           </h1>
 
           {/* Body (30px scale) */}
-          <p className="type-body max-w-2xl text-white/90">
+          <p className="type-body max-w-2xl text-[#feefb8]/95 drop-shadow-[0_2px_12px_rgba(67,47,46,0.45)]">
             Tailor your resume to any job description in minutes, track real ATS
             keyword gains, and export a recruiter-ready file.
           </p>
 
-          {/* 10% Orange Primary CTA + Secondary Action */}
+          {/* 10% Espresso (#432f2e) Primary CTA + Custom Sample Builder */}
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <MicroButton
               variant="cta"
@@ -183,13 +225,12 @@ export function NightToDayShell({
             </MicroButton>
 
             <MicroButton
-              variant="ghost"
-              success={sampleSuccess}
-              successLabel="Sample Loaded"
-              onClick={handleSampleClick}
-              className="type-label rounded-2xl bg-[#1A0E33]/60 px-6 py-4 text-white backdrop-blur-md"
+              variant="secondary"
+              onClick={onOpenSampleBuilder}
+              className="type-label rounded-2xl px-6 py-4"
             >
-              <span>Load Sample &amp; Try</span>
+              <Sparkles className="h-5 w-5 text-[#432f2e]" />
+              <span>Build Sample Resume</span>
             </MicroButton>
           </div>
         </div>

@@ -54,19 +54,19 @@ export function ThreeGlassHero() {
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     camera.position.set(0, 0, 7.2);
 
-    // Lighting aligned with Dusk Sky (60%), Deep Violet (30%), Orange (10%)
-    const ambientLight = new THREE.AmbientLight(0x8aa4ff, 0.9);
+    // Lighting aligned with Sky Blue (#c4dae8), Warm Cream (#feefb8), Espresso (#432f2e)
+    const ambientLight = new THREE.AmbientLight(0xc4dae8, 1.1);
     scene.add(ambientLight);
 
-    const duskKeyLight = new THREE.DirectionalLight(0x6b8ce8, 2.6);
+    const duskKeyLight = new THREE.DirectionalLight(0xc4dae8, 2.8);
     duskKeyLight.position.set(-4, 5, 6);
     scene.add(duskKeyLight);
 
-    const violetFillLight = new THREE.DirectionalLight(0x4b2d8f, 2.0);
+    const violetFillLight = new THREE.DirectionalLight(0x432f2e, 1.8);
     violetFillLight.position.set(5, -3, 4);
     scene.add(violetFillLight);
 
-    const cursorOrangeLight = new THREE.PointLight(0xff6b2c, 4.5, 16);
+    const cursorOrangeLight = new THREE.PointLight(0xfeefb8, 4.8, 16);
     cursorOrangeLight.position.set(2.2, 1.5, 4.2);
     scene.add(cursorOrangeLight);
 
@@ -87,17 +87,17 @@ export function ThreeGlassHero() {
     cardGeo.center();
 
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x2b3e78),
+      color: new THREE.Color(0xc4dae8),
       transparent: true,
       opacity: 0.88,
       roughness: 0.12,
-      metalness: 0.08,
-      transmission: 0.72,
+      metalness: 0.06,
+      transmission: 0.74,
       ior: 1.48,
       thickness: 0.8,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
-      iridescence: 0.5,
+      iridescence: 0.4,
       iridescenceIOR: 1.3,
     });
 
@@ -107,25 +107,25 @@ export function ThreeGlassHero() {
     // Frosted inner border frame
     const edgesGeo = new THREE.EdgesGeometry(cardGeo, 18);
     const edgesMat = new THREE.LineBasicMaterial({
-      color: 0x9bb5ff,
+      color: 0xfeefb8,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.52,
     });
     const edgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
     cardGroup.add(edgeLines);
 
     // Inner resume / ATS bars floating slightly above the glass face
     const barMatSky = new THREE.MeshStandardMaterial({
-      color: 0x9bb5ff,
-      emissive: 0x2b3e78,
-      emissiveIntensity: 0.45,
+      color: 0xfeefb8,
+      emissive: 0xc4dae8,
+      emissiveIntensity: 0.35,
       roughness: 0.25,
     });
     const barMatOrange = new THREE.MeshStandardMaterial({
-      color: 0xff6b2c,
-      emissive: 0xff6b2c,
-      emissiveIntensity: 0.6,
-      roughness: 0.2,
+      color: 0x432f2e,
+      emissive: 0x432f2e,
+      emissiveIntensity: 0.35,
+      roughness: 0.25,
     });
 
     const headerBar = new THREE.Mesh(
@@ -179,10 +179,10 @@ export function ThreeGlassHero() {
     const particleGeo = new THREE.BufferGeometry();
     particleGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const particleMat = new THREE.PointsMaterial({
-      color: 0xb9cbff,
+      color: 0xfeefb8,
       size: 0.045,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
     });
     const particles = new THREE.Points(particleGeo, particleMat);
     scene.add(particles);

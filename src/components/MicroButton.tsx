@@ -23,11 +23,11 @@ export function MicroButton({
   const variantClasses: Record<NonNullable<MicroButtonProps["variant"]>, string> = {
     cta: "btn-micro-cta",
     primary:
-      "bg-[#1A0E33] text-white border border-[#2B3E78]/40 hover:bg-[#251548] shadow-md",
+      "bg-[#432f2e] text-[#feefb8] border border-[#feefb8]/25 hover:bg-[#563d3b] shadow-md",
     secondary:
-      "bg-white/90 text-[#1A0E33] border border-[#2B3E78]/25 hover:bg-white hover:border-[#2B3E78]/50 shadow-sm",
+      "bg-[#feefb8] text-[#432f2e] border border-[#432f2e]/25 hover:bg-[#fff6d6] hover:border-[#432f2e]/50 shadow-sm",
     ghost:
-      "bg-transparent text-current border border-white/20 hover:bg-white/10",
+      "bg-[#c4dae8]/20 text-[#feefb8] border border-[#feefb8]/35 hover:bg-[#c4dae8]/35",
   };
 
   return (

@@ -2,9 +2,9 @@
 
 :root {
   /* 3 Brand Colours (60-30-10 Rule) */
-  --color-dusk-sky: #2b3e78;     /* 60% Dominant */
-  --color-deep-violet: #1a0e33;  /* 30% Secondary */
-  --color-cta-orange: #ff6b2c;   /* 10% Accent / CTA */
+  --color-sky-blue: #c4dae8;     /* 60% Dominant */
+  --color-warm-cream: #feefb8;   /* 30% Secondary */
+  --color-espresso: #432f2e;     /* 10% Accent / CTA */
 
   /* 8-Point Spacing Scale */
   --space-1: 8px;
@@ -18,16 +18,16 @@
   --text-body: 30px;
   --text-label: 26px;
 
-  --background: var(--color-deep-violet);
-  --foreground: #ffffff;
+  --background: var(--color-sky-blue);
+  --foreground: var(--color-espresso);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-dusk-sky: var(--color-dusk-sky);
-  --color-deep-violet: var(--color-deep-violet);
-  --color-cta-orange: var(--color-cta-orange);
+  --color-sky-blue: var(--color-sky-blue);
+  --color-warm-cream: var(--color-warm-cream);
+  --color-espresso: var(--color-espresso);
   --font-display: var(--font-display), "Syne", sans-serif;
   --font-sans: var(--font-body), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -92,15 +92,17 @@ body {
   transform: translateY(1px) scale(0.96);
 }
 
+/* 10% Espresso (#432f2e) Primary CTA */
 .btn-micro-cta {
-  background-color: var(--color-cta-orange);
-  color: #ffffff;
-  box-shadow: 0 12px 32px -8px rgba(255, 107, 44, 0.55);
+  background-color: var(--color-espresso);
+  color: var(--color-warm-cream);
+  border: 1px solid rgba(254, 239, 184, 0.28);
+  box-shadow: 0 12px 32px -8px rgba(67, 47, 46, 0.55);
 }
 
 .btn-micro-cta:not(:disabled):hover {
-  background-color: #ff7e47;
-  box-shadow: 0 16px 40px -8px rgba(255, 107, 44, 0.72);
+  background-color: #563d3b;
+  box-shadow: 0 16px 40px -8px rgba(67, 47, 46, 0.72);
 }
 
 .btn-micro-success {

@@ -32,7 +32,7 @@ export default function RootLayout({
       lang="en"
       className={`h-full antialiased ${syne.variable} ${plusJakarta.variable}`}
     >
-      <body className="min-h-full flex flex-col bg-[#1A0E33] text-white selection:bg-[#FF6B2C] selection:text-white">
+      <body className="min-h-full flex flex-col bg-[#432f2e] text-[#432f2e] selection:bg-[#432f2e] selection:text-[#feefb8]">
         {children}
       </body>
     </html>
